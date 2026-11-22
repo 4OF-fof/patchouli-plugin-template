@@ -12,5 +12,5 @@
     "noEmit": true,
     "paths": { "@patchouli/plugin": ["./patchouli/index.ts"] }
   },
-  "include": ["ui.ts"]
+  "include": ["script.ts"]
 }
