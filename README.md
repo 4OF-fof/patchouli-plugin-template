@@ -13,18 +13,18 @@
 
 ## リリースの出し方
 
-`plugin.json` の `version` を上げて、既定のブランチに push する。
+`plugin.json` の `version` を上げて、既定のブランチに push する。このリポジトリの版は Patchouli 本体の版と同じにする。本体のリポジトリで `node scripts/plugin-template.ts` を実行すると、SDK を `patchouli/` にコピーし、`version` を本体の版に書き換える。
 
 - `v<version>` のタグがまだなければ、ワークフローがビルドし、そのタグでリリースを作って zip を付ける。あれば何もしない
-- 版に `-` を含むもの（`0.2.0-beta.1` など）は、プレリリースとして出す
+- 版に `-` を含むもの（`0.0.1-alpha-wit` など）はプレリリースとして出す
 - `Cargo.toml` を足すと、WASM もビルドする
 - タグは手で打たない
 
 ## 手元で作る
 
 ```bash
-npm install
-npm run zip   # template-<版>.zip ができる
+pnpm install
+pnpm run zip   # template-<版>.zip ができる
 ```
 
 ## アプリで入れる

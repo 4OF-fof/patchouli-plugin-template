@@ -22,17 +22,20 @@ jobs:
             echo "v$version はリリース済みのため、何もしません"
             echo "done=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: pnpm/action-setup@v6
+        if: steps.version.outputs.done != 'true'
       - uses: actions/setup-node@v4
         if: steps.version.outputs.done != 'true'
         with:
           node-version: 24
+          cache: pnpm
       - name: WASM のビルドの準備
         if: steps.version.outputs.done != 'true' && hashFiles('Cargo.toml') != ''
         run: rustup target add wasm32-wasip2
       - if: steps.version.outputs.done != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - if: steps.version.outputs.done != 'true'
-        run: npm run zip
+        run: pnpm run zip
       - name: タグとリリースを作り、zip を付ける
         if: steps.version.outputs.done != 'true'
         env:
