@@ -45,6 +45,9 @@ export type Token =
   | '--danger'
   | '--ok'
   | '--hover'
+  | '--shadow-popover'
+  | '--shadow-dialog'
+  | '--scrim'
   | '--radius-sm'
   | '--radius-md'
   | '--radius-lg'
@@ -223,6 +226,8 @@ export interface LibraryItem {
   ext: string
   /** 所属するプロジェクト名。 */
   project: string | null
+  /** 所属するグループの ID。openGroup や items.list の group と同じもの。 */
+  group: string | null
   tags: string[]
   /** ノートの本文を平文にした先頭（400 文字まで）。本文は api.notes.read で読む。 */
   excerpt?: string
@@ -251,6 +256,24 @@ export interface OpenOptions {
 export interface ScreenOptions extends OpenOptions {
   /** 開いた画面の api.targets() に渡す項目の ID。 */
   targets?: string[]
+  /** 開いた画面の api.state() に渡す値。開いているタブと一緒に保存され、アプリを開き直しても渡される。 */
+  state?: Json
+}
+
+/** api.pickItems のオプション。 */
+export interface PickOptions {
+  /** 選べる素材の拡張子（小文字）。省略するとすべての素材。 */
+  exts?: string[]
+  /** 入力欄に表示する案内。省略時は「素材を検索」。 */
+  title?: string
+}
+
+/** 通知のオプション。 */
+export interface ToastOptions {
+  /** 省略すると info。 */
+  level?: ToastLevel
+  /** 通知に置くボタン。押すと run を呼んで通知を閉じる。 */
+  action?: { label: string; run: () => void }
 }
 
 /** job の状態。 */
@@ -267,7 +290,7 @@ export interface Job {
   value?: number
   /** WASM の task の progress で渡した文。 */
   text: string
-  /** WASM の task の progress で渡した途中の画像の data URL。 */
+  /** WASM の task の progress で渡した途中の画像の data URL。動いているあいだだけ持つ。 */
   preview?: string
   /** WASM の job の run が返した文。 */
   result?: string
@@ -283,6 +306,8 @@ export interface JobOptions {
    * job は列ごとに 1 つずつ順に動き、列どうしは同時に動く。待っているか動いている job を持てる列は、既定の列を含めて 4 つまで。
    */
   lane?: string
+  /** WASM に渡す項目の ID。WASM は task の targets で受け取る。中身を読むには、素材は read.asset、ノートは read.note の権限が要る。 */
+  items?: string[]
 }
 
 /** WASM の job を動かす API。job はプラグインの列ごとに 1 つずつ順に動く。 */
@@ -296,7 +321,7 @@ export interface Jobs<J extends object = AnyMethods> {
   ): Promise<number>
   /** 待っている job は外し、動いている job には止めるよう頼む。 */
   stop(id: number): Promise<void>
-  /** このプラグインの job。古いものから。終わったものも含む。 */
+  /** このプラグインの job。古いものから。終わったものは列ごとに新しい 20 件まで。 */
   list(): Promise<Job[]>
   /** job の状態が変わったときに呼ばれるリスナーを登録する。戻り値の関数で解除する。 */
   onChange(fn: (jobs: Job[]) => void): () => void
@@ -311,8 +336,10 @@ export interface PageApi<T extends PluginTypes = PluginTypes> {
   openScreen(id: string, opts?: ScreenOptions): void
   /** このプラグインの WASM の inspect が項目 id について返したもの。返していなければ undefined。plugin.json の inspect が必要。 */
   inspection(id: string): Promise<Inspection | undefined>
-  /** アプリ本体の通知を表示する。level を省略すると info。 */
-  toast(message: string, level?: ToastLevel): void
+  /** アプリ本体の通知を表示する。2 つ目の引数は level か ToastOptions。level を省略すると info。 */
+  toast(message: string, opts?: ToastLevel | ToastOptions): void
+  /** アプリ本体の素材選びのパレットを開き、選んだ素材の ID を返す。閉じたときは空配列。 */
+  pickItems(opts?: PickOptions): Promise<string[]>
 }
 
 /** 通知の重要度。色とアイコンが変わる。info と success は 4 秒で閉じ、warning と error は閉じるまで残る。 */
@@ -330,6 +357,8 @@ export interface ScreenApi<T extends PluginTypes = PluginTypes> extends OwnApi<T
   targets(): LibraryItem[]
   /** プロジェクトの右クリックメニューから開いた際のプロジェクト名。それ以外の経路では undefined。 */
   project(): string | undefined
+  /** openScreen の state で渡された値。渡されていなければ undefined。 */
+  state(): Json | undefined
   /** items() は現在のライブラリ内の全項目。items.list などはライブラリの操作（Ops）。 */
   items: Ops['items'] & (() => LibraryItem[])
   item(id: string): LibraryItem | undefined
