@@ -18,5 +18,5 @@
       "@patchouli/motion": ["./patchouli/types/motion/index.d.ts"]
     }
   },
-  "include": ["*.ts", "*.tsx", "src/**/*.ts", "src/**/*.tsx"]
+  "include": ["*.ts", "*.tsx", "src/**/*.ts", "src/**/*.tsx", "patchouli/css.d.ts"]
 }
