@@ -2,6 +2,7 @@
  * プラグイン作成用の型定義とヘルパー。plugin.json の型とスクリプトに渡される API を定義する。
  * 元ファイルは app/plugins/sdk/ にあり、テンプレートの patchouli/ は scripts/plugin-template.ts でコピーされる。
  * スクリプトからは `@patchouli/plugin` として import する（ビルド時は cli.ts、型チェック時は tsconfig の paths で解決される）。
+ * solid-js・@solidjs/web など shared.ts に挙げたモジュールはビルド時にアプリ本体の読み込んだものへの参照に書き換わる。
  *
  * スクリプトはアプリ本体と同じドキュメント上で描画されるため、Token に挙げた本体の CSS 変数を使用できる。ほかの変数は予告なく変わる。
  * mount・embed・screens・code・covers・inspect の描画領域内では標準の HTML 要素にアプリ本体のスタイルが適用される。
@@ -294,6 +295,8 @@ export interface Inspection {
 export interface ScreenApi<T extends PluginTypes = PluginTypes> extends OwnApi<T>, PageApi<T> {
   /** 右クリックメニューから開いた際に選択されていた項目。メニュー以外から開いた場合は空配列。 */
   targets(): LibraryItem[]
+  /** プロジェクトの右クリックメニューから開いた際のプロジェクト名。それ以外の経路では undefined。 */
+  project(): string | undefined
   /** items() は現在のライブラリ内の全項目。items.list などはライブラリの操作（Ops）。 */
   items: Ops['items'] & (() => LibraryItem[])
   item(id: string): LibraryItem | undefined
@@ -302,18 +305,24 @@ export interface ScreenApi<T extends PluginTypes = PluginTypes> extends OwnApi<T
   open(id: string, opts?: OpenOptions): void
   openTag(tag: string, opts?: OpenOptions): void
   openProject(name: string, opts?: OpenOptions): void
+  /** グループの ID（items.list の group や projects.list の groups の id）で開く。 */
+  openGroup(id: string, opts?: OpenOptions): void
   /** 画面の上の帯に置く要素の入れ物。meta は画面の名前の横、tools は右端。帯のない所では表示されない。 */
   band: { meta: HTMLElement; tools: HTMLElement }
 }
 
-/** アプリに追加するカスタム画面 1 つ。ホームや「すべて」と並べてナビゲーションメニューやコマンドから開ける。plugin.json の page の type が必要。 */
+/** アプリ本体に追加するカスタム画面 1 つ。「すべて」「プロジェクト」「タグ」と並ぶアプリとしてサイドバーの上段に置き、コマンドからも開ける。plugin.json の page の type が必要。 */
 export interface ScreenModule<T extends PluginTypes = PluginTypes> {
-  /** ナビゲーションメニューやタブに表示する名前。 */
+  /** アプリのツールチップやタブに表示する名前。 */
   label: string
   /** アプリ本体のアイコン名（home・grid・note など）。省略時や未定義の名前はプラグインのアイコンになる。 */
   icon?: string
-  /** ナビゲーションメニュー・コマンド・起動時の画面の選択肢に表示するか（省略時は true）。false の画面は右クリックメニューなどから開く。 */
-  place?: boolean
+  /** アプリ（サイドバー上段のアイコン）・コマンド・起動時に開くアプリの選択肢に表示するか（省略時は true）。false の画面は右クリックメニューなどから開く。 */
+  app?: boolean
+  /** タブで開けるか（省略時は true）。false の画面はタブの列に入れず、アプリと同じく画面を 1 つだけ持つ。開くたびに作り直し、新しいタブで開く指定は無視する。 */
+  tab?: boolean
+  /** プロジェクトの右クリックメニューに出す項目名。選ぶとこの画面を開き、api.project() でプロジェクト名を受け取る。 */
+  project?: string
   /** el 内に画面を描画する。el は画面全体の領域を持ち、溢れた内容はスクロール可能になる。戻り値の関数は画面を閉じるときに呼ばれる。 */
   mount(el: HTMLElement, api: ScreenApi<T>): void | (() => void)
 }

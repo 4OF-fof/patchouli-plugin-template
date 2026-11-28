@@ -10,7 +10,13 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
-    "paths": { "@patchouli/plugin": ["./patchouli/index.ts"] }
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "paths": {
+      "@patchouli/plugin": ["./patchouli/index.ts"],
+      "@patchouli/ui": ["./patchouli/types/ui/index.d.ts"],
+      "@patchouli/motion": ["./patchouli/types/motion/index.d.ts"]
+    }
   },
-  "include": ["script.ts"]
+  "include": ["*.ts", "*.tsx", "src/**/*.ts", "src/**/*.tsx"]
 }
