@@ -1,9 +1,9 @@
 import type { JSX } from '@solidjs/web';
-import { type IconName } from '../Icon/Icon';
+import { type IconRef } from '../Icon/Icon';
 import type { Align, Side } from '../Popover/place';
 export interface MenuAction {
     label: string;
-    icon?: IconName;
+    icon?: IconRef;
     /** 「Ctrl Shift P」のように半角スペースで区切る */
     keys?: string;
     danger?: boolean;
@@ -16,7 +16,7 @@ export interface MenuAction {
 }
 export interface MenuGroup {
     label: string;
-    icon?: IconName;
+    icon?: IconRef;
     disabled?: boolean;
     items: MenuEntry[];
     /** あれば、この項目自体も選べる。サブメニューはカーソルを合わせるか → キーで開く */
