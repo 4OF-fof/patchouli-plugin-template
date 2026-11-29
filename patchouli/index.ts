@@ -72,7 +72,7 @@ export type Token =
 export type * from './manifest.ts'
 export type * from './ops.ts'
 
-import type { OpPlace, Ops } from './ops.ts'
+import type { OpFolder, OpPlace, OpRef, Ops } from './ops.ts'
 
 /** スクリプトに渡される素材情報。 */
 export interface Item {
@@ -230,10 +230,9 @@ export interface LibraryItem {
   name: string
   /** 拡張子（小文字）。 */
   ext: string
-  /** 所属するプロジェクト名。 */
-  project: string | null
-  /** 所属するグループの ID。openGroup や items.list の group と同じもの。 */
-  group: string | null
+  project: OpRef | null
+  /** id は openGroup や items.list の group と同じもの。 */
+  group: OpRef | null
   tags: string[]
   /** ノートの本文を平文にした先頭（400 文字まで）。本文は api.notes.read で読む。 */
   excerpt?: string
@@ -344,8 +343,8 @@ export interface PageApi<T extends PluginTypes = PluginTypes> {
   openScreen(id: string, opts?: ScreenOptions): void
   /** このプラグインの WASM の inspect が項目 id について返したもの。返していなければ undefined。plugin.json の inspect が必要。 */
   inspection(id: string): Promise<Inspection | undefined>
-  /** アプリ本体の通知を表示する。2 つ目の引数は level か ToastOptions。level を省略すると info。 */
-  toast(message: string, opts?: ToastLevel | ToastOptions): void
+  /** アプリ本体の通知を表示する。 */
+  toast(message: string, opts?: ToastOptions): void
   /** アプリ本体の素材選びのパレットを開き、選んだ素材の ID を選んだ順に返す（multiple でなければ 1 件）。閉じたときは空配列。 */
   pickItems(opts?: PickOptions): Promise<string[]>
 }
@@ -363,18 +362,23 @@ export interface Inspection {
 export interface ScreenApi<T extends PluginTypes = PluginTypes> extends OwnApi<T>, PageApi<T> {
   /** 右クリックメニューから開いた際に選択されていた項目。メニュー以外から開いた場合は空配列。 */
   targets(): LibraryItem[]
-  /** プロジェクトの右クリックメニューから開いた際のプロジェクト名。それ以外の経路では undefined。 */
-  project(): string | undefined
+  /** 拡張フォルダを開いてこの画面が開いたときの、そのフォルダ（名前を変えると新しい名前になる）。それ以外の経路では undefined。 */
+  folder(): OpFolder | undefined
+  /** 開いている拡張フォルダの中のファイルが変わったときに呼ばれるリスナーを登録する。folders.write で書いたときも呼ばれる。戻り値の関数で解除する。 */
+  onFolderChange(fn: () => void): () => void
+  /** プロジェクトの右クリックメニューから開いた際のプロジェクト。それ以外の経路では undefined。 */
+  project(): OpRef | undefined
   /** openScreen の state で渡された値。渡されていなければ undefined。 */
   state(): Json | undefined
-  /** items() は現在のライブラリ内の全項目。items.list などはライブラリの操作（Ops）。 */
-  items: Ops['items'] & (() => LibraryItem[])
+  /** 現在のライブラリ内の全項目。 */
+  libraryItems(): LibraryItem[]
   item(id: string): LibraryItem | undefined
   /** 項目の追加・変更・削除時に呼ばれるリスナーを登録する。戻り値の関数で解除する。 */
   onChange(fn: () => void): () => void
   open(id: string, opts?: OpenOptions): void
   openTag(tag: string, opts?: OpenOptions): void
-  openProject(name: string, opts?: OpenOptions): void
+  /** プロジェクトの ID（items.list の project や projects.list の projects の id）で開く。 */
+  openProject(id: string, opts?: OpenOptions): void
   /** グループの ID（items.list の group や projects.list の groups の id）で開く。 */
   openGroup(id: string, opts?: OpenOptions): void
   /** 画面の上の帯に置く要素の入れ物。meta は画面の名前の横、tools は右端。帯のない所では表示されない。 */
@@ -391,16 +395,21 @@ export interface ScreenModule<T extends PluginTypes = PluginTypes> {
   app?: boolean
   /** タブで開けるか（省略時は true）。false の画面はタブの列に入れず、アプリと同じく画面を 1 つだけ持つ。開くたびに作り直し、新しいタブで開く指定は無視する。 */
   tab?: boolean
-  /** プロジェクトの右クリックメニューに出す項目名。選ぶとこの画面を開き、api.project() でプロジェクト名を受け取る。 */
+  /** プロジェクトの右クリックメニューに出す項目名。選ぶとこの画面を開き、api.project() でプロジェクトを受け取る。 */
   project?: string
+  /**
+   * 拡張フォルダの種類の名前（plugin.json の folder の handles）。その種類の拡張フォルダを開くとこの画面が開き、api.folder() で受け取る。
+   * label と icon は、その種類の表示名とアイコンにも使う。folder を書いた画面は、app を省くと false になる。
+   */
+  folder?: string
   /** el 内に画面を描画する。el は画面全体の領域を持ち、溢れた内容はスクロール可能になる。戻り値の関数は画面を閉じるときに呼ばれる。 */
   mount(el: HTMLElement, api: ScreenApi<T>, host: () => Host): void | (() => void)
 }
 
 /** プロジェクトの概要欄に配置されたカード 1 枚に対する API。 */
 export interface CoverApi<T extends PluginTypes = PluginTypes> extends OwnApi<T>, PageApi<T> {
-  /** プロジェクト名。 */
-  name: string
+  /** カードを置いたプロジェクト（名前を変えると新しい名前になる）。 */
+  readonly project: OpRef
   /** カードの ID。同じ概要欄に同種のカードを複数配置した際の識別に使える。 */
   id: string
   /** カードに保存された JSON 値（未保存なら undefined）。 */
@@ -411,11 +420,8 @@ export interface CoverApi<T extends PluginTypes = PluginTypes> extends OwnApi<T>
   readonly editing: boolean
   /** 編集モードの開始・終了時に呼ばれるリスナーを登録する。戻り値の関数で解除する。 */
   onEditing(fn: (editing: boolean) => void): () => void
-  /**
-   * items() はプロジェクトの全項目（サブフォルダ内を含む）。
-   * items.list などはライブラリの操作（Ops）。
-   */
-  items: Ops['items'] & (() => LibraryItem[])
+  /** プロジェクトの全項目（サブフォルダ内を含む）。 */
+  projectItems(): LibraryItem[]
   /** 対象項目またはカードの保存値が変更されたときに呼ばれるリスナーを登録する。戻り値の関数で解除する。 */
   onChange(fn: () => void): () => void
   open(id: string, opts?: OpenOptions): void

@@ -4,6 +4,12 @@
  * 書き換えた結果は、操作が終わったあとに画面の API の items と onChange に反映される。
  */
 
+/** 所属するプロジェクトかグループ。 */
+export interface OpRef {
+  id: string
+  name: string
+}
+
 /** 操作が返す項目。 */
 export interface OpItem {
   id: string
@@ -11,10 +17,8 @@ export interface OpItem {
   /** 拡張子（小文字）。 */
   ext: string
   type: 'note' | 'asset'
-  project: string | null
-  /** グループの ID。 */
-  group: string | null
-  groupName: string | null
+  project: OpRef | null
+  group: OpRef | null
   tags: string[]
   aliases: string[]
   memo: string
@@ -29,6 +33,7 @@ export interface OpItem {
 
 /** 置き場所。group を指定すると、そのグループのプロジェクトになる。 */
 export interface OpPlace {
+  /** プロジェクトの ID。 */
   project?: string
   /** グループの ID。 */
   group?: string
@@ -39,12 +44,40 @@ export interface OpAdding extends OpPlace {
   tags?: string[]
 }
 
+export interface OpProject {
+  /** 名前を変えても変わらない ID。 */
+  id: string
+  name: string
+  /** 中の素材とノートの数（グループの中を含む）。 */
+  count: number
+}
+
 export interface OpGroup {
   id: string
   name: string
-  project: string | null
-  /** 親のグループの ID。 */
-  parent: string | null
+  project: OpRef | null
+  /** 親のグループ。 */
+  parent: OpRef | null
+}
+
+/** 拡張フォルダ。 */
+export interface OpFolder {
+  id: string
+  name: string
+  /** 種類（<プラグイン ID>/<名前>）。 */
+  type: string
+  /** 更新日時（ミリ秒）。中のファイルの更新も含む。 */
+  mtime: number
+}
+
+/** 拡張フォルダの中のファイル。 */
+export interface OpFolderFile {
+  /** フォルダからのパス。/ で区切る。 */
+  path: string
+  /** 大きさ（バイト）。 */
+  size: number
+  /** 更新日時（ミリ秒）。 */
+  mtime: number
 }
 
 export interface Ops {
@@ -66,7 +99,7 @@ export interface Ops {
       query?: string
       /** サブタグも含む。複数指定すると、すべてが付いている項目。 */
       tags?: string[]
-      /** 空文字列なら、所属なしの項目。 */
+      /** プロジェクトの ID。空文字列なら、所属なしの項目。 */
       project?: string
       /** サブグループの項目は含まない。 */
       group?: string
@@ -122,13 +155,34 @@ export interface Ops {
     rename(p: { from: string; to: string }): Promise<{ items: number }>
   }
   projects: {
-    list(): Promise<{ projects: { name: string; count: number }[]; groups: OpGroup[] }>
-    create(p: { name: string }): Promise<{ name: string }>
-    rename(p: { from: string; to: string }): Promise<null>
-    delete(p: { name: string }): Promise<null>
+    list(): Promise<{ projects: OpProject[]; groups: OpGroup[] }>
+    create(p: { name: string }): Promise<{ id: string; name: string }>
+    rename(p: { id: string; name: string }): Promise<null>
+    delete(p: { id: string }): Promise<null>
   }
   groups: {
     create(p: OpPlace & { name: string }): Promise<OpGroup>
+  }
+  /** 拡張フォルダ。WASM からは、plugin.json の folder に書いた自分の種類のものだけを扱える。 */
+  folders: {
+    /** type を省略すると、すべての種類。 */
+    list(p?: { type?: string }): Promise<{ folders: OpFolder[] }>
+    /** ライブラリの直下に作る。名前が重なったら番号を付ける。 */
+    create(p: { type: string; name: string }): Promise<{ id: string; name: string }>
+    rename(p: { id: string; name: string }): Promise<{ name: string }>
+    /** フォルダと .meta をごみ箱に移す。 */
+    delete(p: { id: string }): Promise<null>
+    /** サブフォルダの中を含む。 */
+    files(p: { id: string }): Promise<{ files: OpFolderFile[] }>
+    /** data は Base64。 */
+    read(p: { id: string; path: string }): Promise<{ data: string }>
+    readText(p: { id: string; path: string }): Promise<{ text: string }>
+    /** data（Base64）か text を渡す。一時ファイルに書いてから置き換え、途中のフォルダは作る。 */
+    write(p: { id: string; path: string; data?: string; text?: string }): Promise<null>
+    /** ファイルかフォルダを消す。ごみ箱には移さない。 */
+    remove(p: { id: string; path: string }): Promise<null>
+    /** カードの表紙。image は中の画像のパス、text は説明 1 行。省略したものは消す。 */
+    setCover(p: { id: string; image?: string; text?: string }): Promise<null>
   }
   search: {
     /** AI 検索。AI 機能と AI 検索が有効なときだけ使用できる。at は当たった区間の始まり（秒）。limit の既定は 20。 */
