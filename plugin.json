@@ -3,7 +3,5 @@
   "name": "テンプレート",
   "version": "0.0.1-alpha-wit",
   "description": "何もしないプラグイン。GitHub のリリースからインストールする流れを確かめるためのもの",
-  "types": {
-    "page": {}
-  }
+  "types": {}
 }

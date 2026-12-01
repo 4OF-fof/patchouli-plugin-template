@@ -1,16 +1,28 @@
 /// 版は semver で上げる。足すだけの変更はパッチ版、壊す変更は 0.x のマイナー版を上げる。
 /// アプリは、同じマイナー版で、アプリの版以下のものを読む。版を上げたら src-tauri/core/src/plugin/runtime.rs の WIT_VERSION も合わせる。
-package patchouli:plugin@0.17.0;
+package patchouli:plugin@0.19.0;
 
 interface types {
   /// アプリが渡すファイル。中身はホストの関数を通して読む。
   record file {
     /// この呼び出しの中だけで使える番号。
     handle: u32,
-    /// 拡張子（小文字）。
+    /// 拡張子（小文字）。フォルダの素材は種類（<プラグイン ID>/<名前>）。
     ext: string,
+    /// 大きさ（バイト）。フォルダの素材は中のファイルの合計。
+    size: u64,
+    /// フォルダの素材。中は host の entries と open-entry で読む。
+    folder: bool,
+  }
+
+  /// フォルダの素材の中のファイル 1 つ。
+  record folder-entry {
+    /// フォルダからのパス。区切りは /。
+    path: string,
     /// 大きさ（バイト）。
     size: u64,
+    /// 更新日時（UNIX 時刻のミリ秒）。
+    mtime: u64,
   }
 
   /// 見た目の大きさ（px）。
@@ -115,8 +127,15 @@ interface types {
     toast(toast),
     /// 行の並びを画面に重ねて見せる。行ごとに値をコピーできる。
     overlay(overlay),
-    /// スクリプトが書き出した screens の id の画面を開く。画面には targets を渡す。
-    screen(string),
+    /// スクリプトが書き出した screens の画面を開く。画面には targets を渡す。
+    screen(screen-open),
+  }
+
+  record screen-open {
+    /// screens の id。
+    id: string,
+    /// 画面の api.entry() の state に渡す JSON。
+    state: option<string>,
   }
 
   record toast {
@@ -143,18 +162,19 @@ interface types {
     url: option<string>,
   }
 
-  /// 項目が属するプロジェクト。
-  record project-info {
+  /// 項目が入っているいちばん内側のフォルダ。path は外側から順に並べたフォルダの名前を「 / 」でつないだもの。
+  record folder-info {
     id: string,
     name: string,
+    path: string,
   }
 
-  /// ライブラリが持つ、素材やノートの情報。
+  /// ライブラリが持つ、素材やノートの情報。folder はライブラリの直下なら none。
   record item-info {
     id: string,
     name: string,
     note: bool,
-    project: option<project-info>,
+    folder: option<folder-info>,
     tags: list<string>,
     meta: item-meta,
   }
@@ -231,6 +251,14 @@ interface types {
     media: excerpt-media,
   }
 
+  /// details の結果。
+  record details-result {
+    /// 詳細欄に足す行。
+    rows: list<detail>,
+    /// 検索で照らし合わせる文。none なら検索に使わない。
+    text: option<string>,
+  }
+
   /// inspect の結果。
   record inspection {
     /// 詳細欄の節に出す行。スクリプトが inspect を書き出していれば、スクリプトが描く。
@@ -244,12 +272,18 @@ interface types {
 
 /// アプリが用意する処理。重い処理はここに任せる。
 /// ファイルの中身を読む関数（read・image-*・media-info・video-frame・decode-audio）は、
-/// targets のノートには read.note、素材には read.asset の権限が要る。format の type は read.asset を持つ。
+/// targets のノートには read.note、素材には read.asset の権限が要る。item・folder の type は read.asset を持つ。
 interface host {
-  use types.{file, dimensions, setting-value, request, fetched, media-meta};
+  use types.{file, folder-entry, dimensions, setting-value, request, fetched, media-meta};
 
-  /// 中身を offset から最大 len バイト読む。
+  /// 中身を offset から最大 len バイト読む。フォルダの素材は読めない。
   read: func(f: file, offset: u64, len: u32) -> result<list<u8>, string>;
+
+  /// フォルダの素材の中のファイルの一覧（サブフォルダの中を含む）。
+  entries: func(f: file) -> result<list<folder-entry>, string>;
+
+  /// フォルダの素材の中のファイルを file として開く。path は entries の path。read・image-* などがそのまま使える。
+  open-entry: func(f: file, path: string) -> result<file, string>;
 
   /// archive の extract で受け取った file の終わりに足す。entries で返した size を超えては書けない。
   write: func(f: file, data: list<u8>) -> result<_, string>;
@@ -279,7 +313,7 @@ interface host {
   /// 値を残す。none なら消す。
   set-data: func(key: string, value: option<string>) -> result<_, string>;
 
-  /// HTTP で送り、結果を受け取る（16 MB まで）。link・action・page の機能の中でだけ使える。
+  /// HTTP で送り、結果を受け取る（16 MB まで）。link-*・call・job・右クリックメニュー・フックの中でだけ使える。
   /// 行けるのは plugin.json の fetch に書いたホストだけで、リダイレクトの行き先も同じ。
   /// 待っているあいだに止めるよう頼まれたら（job の中止・プラグインの再読み込み・アプリの終了など）、応答を待たずにエラーを返す。
   fetch: func(req: request) -> result<fetched, string>;
@@ -288,7 +322,7 @@ interface host {
   log: func(message: string);
 }
 
-/// 手元のコマンドを動かす。plugin.json の type の dependencies に commands を書いたときだけ使え、
+/// 手元のコマンドを動かす。plugin.json の dependencies に commands を書いたときだけ使え、
 /// そこに書いたコマンドだけを動かせる。
 interface commands {
   use types.{file};
@@ -322,35 +356,65 @@ interface commands {
     exited(command-output),
   }
 
-  /// コマンドを常駐させる。標準入力は空にし、終わるのを待たずに返る。
-  /// 同じ name のコマンドが動いていれば何もしない。プラグインの再読み込み・ライブラリの切り替え・アプリの終了のときに、
-  /// コマンドが起動したプロセスごと止める。
-  spawn: func(name: string, args: list<string>) -> result<_, string>;
+  /// spawn の起動のしかた。
+  record spawn-options {
+    /// アプリの環境変数に足す環境変数。
+    env: list<tuple<string, string>>,
+    /// 作業フォルダの絶対パス。none なら、その起動の temp-dir で動かす。
+    cwd: option<string>,
+    /// true なら標準入力を開き、write で書けるようにする。false なら空にする。
+    stdin: bool,
+  }
 
-  status: func(name: string) -> spawned;
+  /// コマンドを常駐させ、終わるのを待たずに返る。key はその起動を見分ける名前で、英小文字・数字・_・- で 64 文字まで（先頭は英小文字か数字）。
+  /// 同じ key のコマンドが動いていれば何もしない。プラグインの再読み込み・ライブラリの切り替え・アプリの終了のときに、
+  /// コマンドが起動したプロセスごと止める。
+  spawn: func(key: string, name: string, args: list<string>, opts: spawn-options) -> result<_, string>;
+
+  status: func(key: string) -> spawned;
 
   /// spawn で起動したコマンドのここまでの出力。stdout と stderr は末尾の 64 KB まで。動いているあいだは code が none。
   /// 起動していないか、stop で止めたときは none。
-  output: func(name: string) -> option<command-output>;
+  output: func(key: string) -> option<command-output>;
 
-  /// spawn で起動したコマンドを、起動したプロセスごと止める。
-  stop: func(name: string);
+  /// spawn の opts の stdin を true にして起動したコマンドの標準入力に書く。書き終えるのを待たずに返る。
+  write: func(key: string, data: list<u8>) -> result<_, string>;
 
-  /// spawn で起動するコマンドに一時ファイルを置かせるフォルダの絶対パス。プラグインごとに 1 つで、なければ作る。
-  /// stop でプラグインのコマンドがすべて止まったとき・プラグインの再読み込み・ライブラリの切り替え・アプリの終了と、
-  /// アプリの起動時に中身ごと削除する。
-  temp-dir: func() -> result<string, string>;
+  /// 標準入力を閉じる。それまでに write で渡したものは書き終えてから閉じる。
+  close-stdin: func(key: string) -> result<_, string>;
 
-  /// plugin.json の models に書いたファイルの絶対パス。ダウンロードし終えていないか、models にない name なら none。
-  model-path: func(name: string) -> option<string>;
+  /// spawn で起動したコマンドを、起動したプロセスごと止め、その起動の temp-dir を中身ごと削除する。
+  stop: func(key: string);
+
+  /// 動いているコマンドの key。
+  running: func() -> list<string>;
+
+  /// key の起動に一時ファイルを置かせるフォルダの絶対パス。なければ作る。
+  /// その起動を stop で止めたとき・プラグインの再読み込み・ライブラリの切り替え・アプリの終了と、アプリの起動時に中身ごと削除する。
+  temp-dir: func(key: string) -> result<string, string>;
+
+  /// プラグインが残しておくファイルを置くフォルダの絶対パス。なければ作る。
+  /// 端末にプラグインごとに 1 つで、ライブラリをまたいで同じもの。同じプラグインを入れたライブラリがなくなったら削除する。
+  work-dir: func() -> result<string, string>;
+}
+
+/// plugin.json の models に書いたファイル。
+interface models {
+  use types.{file};
+
+  /// 絶対パス。ダウンロードし終えていないか、models にない name なら none。
+  path: func(name: string) -> option<string>;
+
+  /// host の read で読むためのファイル。ダウンロードし終えていないか、models にない name なら失敗する。
+  open: func(name: string) -> result<file, string>;
 }
 
 /// targets の項目を読んだり変えたりする。関数ごとに、書いた権限が plugin.json の permissions に要る。
-/// 変えるのは action の機能が終わったときで、失敗を返したときは変えない。job の中の import はその場で取り込む。
+/// 変えるのは右クリックメニューやフックが終わったときで、失敗を返したときは変えない。job の中の import はその場で取り込む。
 interface items {
   use types.{file, item-info};
 
-  /// read.metadata。f は targets のファイル。
+  /// read.metadata。f は targets のファイルか、inspect の applies に渡したファイル。
   get: func(f: file) -> result<item-info, string>;
 
   /// write.metadata。name は拡張子を除いた名前。
@@ -368,7 +432,7 @@ interface items {
   replace: func(target: file, source: file) -> result<_, string>;
 }
 
-/// ノートを作ったり、本文を書き換えたりする。書くのは action の機能が終わったときで、失敗を返したときは書かない。
+/// ノートを作ったり、本文を書き換えたりする。書くのは右クリックメニューやフックが終わったときで、失敗を返したときは書かない。
 /// job の中の create はその場で作る。
 interface notes {
   use types.{file};
@@ -409,7 +473,7 @@ interface %export {
   file: func(f: file-handle) -> result<_, string>;
 }
 
-/// 書き込み用のファイル。items の import・replace と export の file に渡す。action の機能と job の中でだけ使える。
+/// 書き込み用のファイル。items の import・replace と export の file に渡す。右クリックメニュー・フック・job の中でだけ使える。
 /// plugin.json の permissions に create.asset・write.asset・export.file のどれかを書いたときだけ使える。
 interface files {
   use types.{file};
@@ -422,13 +486,13 @@ interface files {
   write: func(f: file, data: list<u8>) -> result<_, string>;
 }
 
-/// job の進み具合と、job に渡された項目。job の中でだけ使える。job の外では progress と sleep は何もせずに戻り、targets は空を返す。
+/// job の進み具合と、job に渡された項目。job の中でだけ使える。job の外では progress と sleep は何もせずに戻り、targets は空を返し、temp-dir は失敗する。
 interface task {
   use types.{target};
 
   /// value は 0〜1 で、わからなければ none。text はサイドバーの処理中の欄に出す短い文。
-  /// preview は途中の画像（PNG・JPEG・WebP）で、画面のスクリプトが受け取れる。
-  progress: func(value: option<f32>, text: string, preview: option<list<u8>>);
+  /// data は画面のスクリプトに渡す JSON の文字列で、8 MB まで。none なら前に渡したものを残す。job が終わると消える。
+  progress: func(value: option<f32>, text: string, data: option<string>);
 
   /// 止めるよう頼まれたか。true になったら、後片付けをして早めに戻る。
   stopping: func() -> bool;
@@ -439,6 +503,9 @@ interface task {
   /// 画面のスクリプトが jobs.start の items で渡した項目。順番はそのまま。
   /// host の read などで読むには、素材は read.asset、ノートは read.note の権限が要る。items の get などでも使える。
   targets: func() -> list<target>;
+
+  /// この job に一時ファイルを置かせるフォルダの絶対パス。なければ作り、job が終わると中身ごと削除する。
+  temp-dir: func() -> result<string, string>;
 }
 
 /// WebSocket。行けるホストと使える機能は host の fetch と同じ。
@@ -463,8 +530,10 @@ interface socket {
 }
 
 /// 役割ごとに export する interface。プラグインは、受け持つ役割の world（下の *-role）を include でまとめた world を作る。
-/// thumbnail・view・details・excerpt・waveform・archive・call は plugin.json の format、link-* は link、
-/// menu・hook は action、code は note、page-call・job は page、inspect は inspect の type のもの。
+/// thumbnail・view・details・excerpt・waveform・archive は plugin.json の item の files と kinds、link-* は item の links、
+/// inspect は item の inspect、code は note、menu は menu、hook は hook の type のもの。call と job はどの type でも使える。
+/// 使える権限は呼ぶ場面で決まる。表示の処理（link-* 以外の表示と inspect）は読み取りと search の similar だけ、
+/// call・job は作るところまで、右クリックメニューとフックは plugin.json の permissions のすべてを使える。
 /// アプリは export した関数を見て、プラグインが持つ機能を決める。
 
 /// サムネイル。
@@ -475,7 +544,7 @@ interface thumbnail {
   thumbnail: func(format: string, f: file, edge: u32) -> result<option<thumbnail-result>, string>;
 }
 
-/// 詳細の表示。アプリが読めない画像を PNG にし、アプリが画像として出す。スクリプトが view を書き出していれば、そちらを先に使う。
+/// 詳細の表示。アプリが読めない画像を PNG にし、アプリが画像として出す。スクリプトが mount を書き出していれば、そちらを先に使う。
 interface view {
   use types.{file};
 
@@ -485,10 +554,10 @@ interface view {
 
 /// ファイルの詳細に足す行。
 interface details {
-  use types.{file, detail};
+  use types.{file, details-result};
 
-  /// 詳細を開くたびに呼ぶ。
-  details: func(format: string, f: file) -> result<list<detail>, string>;
+  /// アプリが裏で受け持つ素材すべてに呼んで結果を覚えておき、ファイルかプラグインの版が変わったときにまた呼ぶ。
+  details: func(format: string, f: file) -> result<details-result, string>;
 }
 
 /// 内容で探したり分けたりするときに読む区間。
@@ -518,7 +587,7 @@ interface archive {
   extract: func(format: string, f: file, outputs: list<archive-output>) -> result<_, string>;
 }
 
-/// URL のサムネイル。plugin.json の link の handles のホストの URL を渡す。
+/// URL のサムネイル。plugin.json の item の links のホストの URL を渡す。
 interface link-thumbnail {
   use types.{thumbnail-result};
 
@@ -528,9 +597,10 @@ interface link-thumbnail {
 
 /// URL の詳細に足す行。
 interface link-details {
-  use types.{detail};
+  use types.{details-result};
 
-  details: func(url: string) -> result<list<detail>, string>;
+  /// 取り込んだときと、詳細を開くたびに裏で呼ぶ。開いたときは、前に覚えておいた結果を先に出す。
+  details: func(url: string) -> result<details-result, string>;
 }
 
 /// URL の内容で探したり分けたりするときに読む区間。
@@ -540,11 +610,11 @@ interface link-excerpt {
   excerpt: func(url: string, budget: excerpt-budget) -> result<list<excerpt-part>, string>;
 }
 
-/// 右クリックメニュー。plugin.json の action の on に menu を書いたときに使う。
+/// 右クリックメニュー。plugin.json の menu の handles に入るものを渡す。
 interface menu {
   use types.{target, menu-item, menu-output};
 
-  /// メニューを開くたびに呼ぶ。targets は選んでいるものすべてで、1 つ以上ある。選んだものがすべて action の handles に入るときだけ呼ぶ。
+  /// メニューを開くたびに呼ぶ。targets は選んでいるものすべてで、1 つ以上ある。選んだものがすべて menu の handles に入るときだけ呼ぶ。
   /// 数を見て、1 つのときだけ・複数のときだけの項目を返せる。返した項目は、選んだものすべてにかける。
   menu: func(targets: list<target>) -> result<list<menu-item>, string>;
 
@@ -552,7 +622,7 @@ interface menu {
   run-menu: func(targets: list<target>, id: string) -> result<menu-output, string>;
 }
 
-/// フック。plugin.json の action の on に書いたときに、handles に入るものを渡す。
+/// フック。plugin.json の hook の on に書いたときに、hook の handles に入るものを渡す。
 interface hook {
   use types.{target};
 
@@ -580,31 +650,32 @@ interface code {
   render: func(lang: string, source: string) -> result<code-image, string>;
 }
 
-/// スクリプト（script.js）から呼ばれる関数。
+/// スクリプト（script.js）の api.call から呼ばれる関数。
+/// 素材の画面（mount）のスクリプトからは開いている素材を、screens の画面と詳細欄の節（inspect）のスクリプトからは api.call の items で渡した項目を targets に渡す。
 interface call {
-  use types.{file};
+  use types.{target};
 
   /// method と args（JSON など）の中身はプラグインが決める。
-  call: func(format: string, f: file, method: string, args: string) -> result<string, string>;
+  call: func(method: string, args: string, targets: list<target>) -> result<string, string>;
 }
 
-/// page の画面とカードのスクリプト（script.js）から呼ばれる関数。
-interface page-call {
-  /// method と args（JSON など）の中身はプラグインが決める。
-  call: func(method: string, args: string) -> result<string, string>;
-}
-
-/// 裏の仕事。page の画面とカードのスクリプトが始め、アプリがプラグインの列ごとに 1 つずつ順に動かす。列どうしは同時に動く。
+/// 裏の仕事。スクリプトが jobs.start で始め、アプリがプラグインの列ごとに 1 つずつ順に動かす。列どうしは同時に動く。
 interface job {
   /// name と args の中身はプラグインが決める。返した文はスクリプトが受け取れる。
   run: func(name: string, args: string) -> result<option<string>, string>;
 }
 
-/// 担当していない形式の素材にも足せる情報。plugin.json の inspect の handles の拡張子の素材を渡す。
+/// 担当していない形式の素材にも足せる情報。plugin.json の item の inspect の拡張子の素材を渡す。
+/// アプリが裏で素材すべてに呼んで結果を覚えておく。
 interface inspect {
   use types.{file, inspection};
 
-  /// アプリが結果を覚えておき、ファイルかプラグインの版が変わったときにまた呼ぶ。出すものがなければ none。
+  /// 素材に節を足すか。false なら inspect を呼ばず、詳細欄にも検索にも出さない。
+  /// 名前やタグで決めるときは items の get で読む（read.metadata が要る）。read.metadata があれば、
+  /// ファイル・プラグインの版に加えて名前・タグ・メモ・置き場が変わったときにもまた呼ぶ。
+  applies: func(format: string, f: file) -> result<bool, string>;
+
+  /// applies が true を返した素材に呼ぶ。出すものがなければ none。ファイルかプラグインの版が変わったときにまた呼ぶ。
   inspect: func(format: string, f: file) -> result<option<inspection>, string>;
 }
 
@@ -612,6 +683,7 @@ interface inspect {
 world imports {
   import host;
   import commands;
+  import models;
   import items;
   import notes;
   import search;
@@ -686,11 +758,6 @@ world call-role {
   export call;
 }
 
-world page-call-role {
-  include imports;
-  export page-call;
-}
-
 world job-role {
   include imports;
   export job;
@@ -716,7 +783,6 @@ world full {
   include hook-role;
   include code-role;
   include call-role;
-  include page-call-role;
   include job-role;
   include inspect-role;
 }

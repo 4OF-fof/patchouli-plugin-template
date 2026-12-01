@@ -4,26 +4,28 @@
  * 書き換えた結果は、操作が終わったあとに画面の API の items と onChange に反映される。
  */
 
-/** 所属するプロジェクトかグループ。 */
+/** 項目が入っているいちばん内側のフォルダ。 */
 export interface OpRef {
   id: string
   name: string
+  /** 外側から順に並べたフォルダの名前を「 / 」でつないだもの。例：「秋の企画 / 下書き」 */
+  path: string
 }
 
 /** 操作が返す項目。 */
 export interface OpItem {
   id: string
   name: string
-  /** 拡張子（小文字）。 */
+  /** 拡張子（小文字）。フォルダの素材は種類（<プラグイン ID>/<名前>）。 */
   ext: string
   type: 'note' | 'asset'
-  project: OpRef | null
-  group: OpRef | null
+  /** ライブラリの直下（フォルダなし）なら null。 */
+  folder: OpRef | null
   tags: string[]
   aliases: string[]
   memo: string
   url: string | null
-  /** ファイルのパス。 */
+  /** ファイルのパス。フォルダの素材はフォルダのパス。 */
   file: string
   /** 更新日時（ミリ秒）。 */
   mtime: number
@@ -31,12 +33,10 @@ export interface OpItem {
   height?: number
 }
 
-/** 置き場所。group を指定すると、そのグループのプロジェクトになる。 */
+/** 置き場所。省略するとライブラリの直下（フォルダなし）。 */
 export interface OpPlace {
-  /** プロジェクトの ID。 */
-  project?: string
-  /** グループの ID。 */
-  group?: string
+  /** フォルダの ID。 */
+  folder?: string
 }
 
 /** 作るときに付けるもの。 */
@@ -44,37 +44,20 @@ export interface OpAdding extends OpPlace {
   tags?: string[]
 }
 
-export interface OpProject {
+/** フォルダ。 */
+export interface OpFolder {
   /** 名前を変えても変わらない ID。 */
   id: string
   name: string
-  /** 中のファイルを素材として扱う拡張フォルダなら、その種類（<プラグイン ID>/<名前>）。ID は拡張フォルダと同じ。 */
+  /** 印のないフォルダは null、拡張フォルダは <プラグイン ID>/<名前>。 */
   type: string | null
-  /** 中の素材とノートの数（グループの中を含む）。 */
+  /** 親のフォルダの ID。ライブラリの直下なら null。 */
+  parent: string | null
+  /** 直下の素材とノートの数。 */
   count: number
 }
 
-export interface OpGroup {
-  id: string
-  name: string
-  project: OpRef | null
-  /** 親のグループ。 */
-  parent: OpRef | null
-}
-
-/** 拡張フォルダ。 */
-export interface OpFolder {
-  id: string
-  name: string
-  /** 種類（<プラグイン ID>/<名前>）。 */
-  type: string
-  /** 更新日時（ミリ秒）。中のファイルの更新も含む。 */
-  mtime: number
-  /** 中のファイルを素材として扱う。作ったときの plugin.json の folder の assets で決まる。中は items.* で読み書きする。 */
-  assets: boolean
-}
-
-/** 拡張フォルダの中のファイル。 */
+/** フォルダの素材の中のファイル。 */
 export interface OpFolderFile {
   /** フォルダからのパス。/ で区切る。 */
   path: string
@@ -92,8 +75,7 @@ export interface Ops {
       name: string | null
       assets: number
       notes: number
-      projects: number
-      groups: number
+      folders: number
       tags: number
     }>
   }
@@ -103,20 +85,24 @@ export interface Ops {
       query?: string
       /** サブタグも含む。複数指定すると、すべてが付いている項目。 */
       tags?: string[]
-      /** プロジェクトの ID。空文字列なら、所属なしの項目。 */
-      project?: string
-      /** サブグループの項目は含まない。 */
-      group?: string
+      /** フォルダの ID。直下の項目だけ。空文字列なら、フォルダなしの項目。 */
+      folder?: string
+      /** folder の中のフォルダにある項目も含める。 */
+      deep?: boolean
       type?: 'note' | 'asset'
       exts?: string[]
       limit?: number
       offset?: number
     }): Promise<{ total: number; items: OpItem[] }>
     get(p: { id: string }): Promise<OpItem>
-    /** ファイルかフォルダを取り込む。フォルダはグループになる。move を省略すると設定の取り込み方に従う。 */
+    /**
+     * ファイルかフォルダを取り込む。フォルダは中身ごとフォルダになり、.meta にフォルダの素材の種類があるフォルダは 1 件の素材になる。
+     * move を省略すると設定の取り込み方に従う。
+     */
     import(p: OpAdding & { paths: string[]; url?: string; move?: boolean }): Promise<{
       items: OpItem[]
-      groups: { id: string; name: string }[]
+      /** 取り込んで作ったフォルダ。 */
+      folders: { id: string; name: string }[]
       skipped: number
       failed: string[]
     }>
@@ -126,7 +112,7 @@ export interface Ops {
     addLink(p: OpAdding & { url: string; name?: string }): Promise<OpItem>
     /** data は Base64。name は拡張子つきのファイル名。 */
     importData(p: OpAdding & { name: string; data: string; url?: string }): Promise<OpItem>
-    /** 素材のファイルの中身を置き換える。data は Base64。 */
+    /** 素材のファイルの中身を置き換える。data は Base64。フォルダの素材には使えない。 */
     replace(p: { id: string; data: string }): Promise<OpItem>
     /** memo と url は空文字列で削除する。 */
     update(p: {
@@ -143,6 +129,17 @@ export interface Ops {
     move(p: OpPlace & { id: string }): Promise<OpItem>
     /** ごみ箱に移す。 */
     delete(p: { id: string }): Promise<null>
+    /** フォルダの素材を空で作る。type は自分の種類（<プラグイン ID>/<名前>）。名前が重なったら番号を付ける。 */
+    create(p: OpAdding & { type: string; name: string }): Promise<OpItem>
+    /** フォルダの素材の中のファイル。サブフォルダの中を含む。以下の中の読み書きは、自分の種類の素材だけに使える。 */
+    files(p: { id: string }): Promise<{ files: OpFolderFile[] }>
+    /** data は Base64。 */
+    readFile(p: { id: string; path: string }): Promise<{ data: string }>
+    readText(p: { id: string; path: string }): Promise<{ text: string }>
+    /** data（Base64）か text を渡す。一時ファイルに書いてから置き換え、途中のフォルダは作る。 */
+    writeFile(p: { id: string; path: string; data?: string; text?: string }): Promise<null>
+    /** ファイルかフォルダを消す。ごみ箱には移さない。 */
+    removeFile(p: { id: string; path: string }): Promise<null>
   }
   notes: {
     /** 本文（Markdown）。 */
@@ -158,35 +155,14 @@ export interface Ops {
     /** サブタグと、項目に付いているタグも変える。items は変えた項目の数。 */
     rename(p: { from: string; to: string }): Promise<{ items: number }>
   }
-  projects: {
-    list(): Promise<{ projects: OpProject[]; groups: OpGroup[] }>
-    create(p: { name: string }): Promise<{ id: string; name: string }>
-    rename(p: { id: string; name: string }): Promise<null>
-    delete(p: { id: string }): Promise<null>
-  }
-  groups: {
-    create(p: OpPlace & { name: string }): Promise<OpGroup>
-  }
-  /** 拡張フォルダ。WASM からは、plugin.json の folder に書いた自分の種類のものだけを扱える。 */
   folders: {
-    /** type を省略すると、すべての種類。 */
+    /** すべてのフォルダ。type を指定すると、その種類だけ。 */
     list(p?: { type?: string }): Promise<{ folders: OpFolder[] }>
-    /** ライブラリの直下に作る。名前が重なったら番号を付ける。 */
-    create(p: { type: string; name: string }): Promise<{ id: string; name: string; assets: boolean }>
+    /** folder の中に作る。名前が重なったら番号を付ける。type を省略すると印のないフォルダ。拡張フォルダは中を素材として扱う種類だけ。 */
+    create(p: OpPlace & { name: string; type?: string }): Promise<OpFolder>
     rename(p: { id: string; name: string }): Promise<{ name: string }>
-    /** フォルダと .meta をごみ箱に移す。 */
+    /** 拡張フォルダの中身をひとつ上のフォルダに移してから、フォルダを .meta と一緒にごみ箱に移す。印のないフォルダは消せない。 */
     delete(p: { id: string }): Promise<null>
-    /** サブフォルダの中を含む。 */
-    files(p: { id: string }): Promise<{ files: OpFolderFile[] }>
-    /** data は Base64。 */
-    read(p: { id: string; path: string }): Promise<{ data: string }>
-    readText(p: { id: string; path: string }): Promise<{ text: string }>
-    /** data（Base64）か text を渡す。一時ファイルに書いてから置き換え、途中のフォルダは作る。 */
-    write(p: { id: string; path: string; data?: string; text?: string }): Promise<null>
-    /** ファイルかフォルダを消す。ごみ箱には移さない。 */
-    remove(p: { id: string; path: string }): Promise<null>
-    /** カードの表紙。image は中の画像のパス、text は説明 1 行。省略したものは消す。 */
-    setCover(p: { id: string; image?: string; text?: string }): Promise<null>
   }
   search: {
     /** AI 検索。AI 機能と AI 検索が有効なときだけ使用できる。at は当たった区間の始まり（秒）。limit の既定は 20。 */
