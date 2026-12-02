@@ -12,6 +12,7 @@ export { isElement, isHTMLElement, isNode, isTag, requestFrame, winOf } from './
 export { type Host, type WindowEventOptions, HostProvider, MAIN_HOST, eachHost, hostOf, openHosts, useDocumentEvent, useHost, useWindowEvent } from './host';
 export { type KeyHandler, type KeyMap, type KeyOptions, type KeyRank, heldKeys, isTyping, matchesKeys, useKeys } from './keys';
 export { ActiveProvider, SeenProvider, ShownProvider, useActive, useSeen, useShown } from './scope';
+export { type ResizeOptions, type ResizeWatch, type Size, contain, useResize, useSize } from './size';
 export { type IconImage, type IconName, type IconProps, type IconRef, ICON_NAMES, Icon } from './Icon/Icon';
 export { type InputProps, type TextAreaProps, Input, TextArea } from './Input/Input';
 export { Kbd } from './Kbd/Kbd';
