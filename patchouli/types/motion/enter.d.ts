@@ -7,7 +7,7 @@ declare const FROM: {
 };
 /**
  * 要素を出す動きを 1 度だけ付ける。隠していた要素を見せ直したときに繰り返さないよう、CSS でなく Web Animations で動かす。
- * ずれは `--rise` で決める。動きを減らす設定では動かさない。
+ * ずれは `--rise` で決める。
  */
 export declare function enter(el: Element | undefined, how: keyof typeof FROM): void;
 export {};

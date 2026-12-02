@@ -10,5 +10,3 @@ export interface Timing {
 }
 /** 動きの長さ（省くと `--dur`）とイージング（`--ease`）を el で読む。 */
 export declare function timing(el: Element, dur?: `--dur${string}`): Timing;
-/** 外れた要素を、閉じる動き（`--dur-out`）のあいだ残す時間。動きを減らす設定では待たない。 */
-export declare function leaveMs(el?: Element): number;

@@ -14,7 +14,10 @@ export interface Motion {
     /** 止めて、動かす前の姿に戻す */
     stop(): void;
 }
-/** el を frames の始めの値から終わりの値まで動かす。同じ el の同じプロパティを動かしている動きは止める。 */
+/**
+ * el を frames の始めの値から終わりの値まで動かす。同じ el の同じプロパティを動かしている動きは止める。
+ * 動きを減らす設定では動かさず、すぐに終える（finished は true で解決する）。
+ */
 export declare function animate(el: Element, frames: Frames, options: AnimateOptions): Motion;
 /** root（subtree なら root の中の要素も）で動いている、tag の種類の動きを止める。 */
 export declare function stopAll(root: Element, tag: string, subtree?: boolean): void;
