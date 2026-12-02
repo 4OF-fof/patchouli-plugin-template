@@ -8,7 +8,7 @@ export { type SliderProps, Slider } from './Choice/Slider';
 export { type SwitchProps, Switch } from './Choice/Switch';
 export { type ConfirmDialogProps, type DialogProps, ConfirmDialog, Dialog } from './Dialog/Dialog';
 export { type EmptyStateProps, EmptyState } from './EmptyState/EmptyState';
-export { isElement, isHTMLElement, isNode, isTag, requestFrame, winOf } from './dom';
+export { isElement, isHTMLElement, isNode, isTag, onConnected, requestFrame, winOf } from './dom';
 export { type Host, type WindowEventOptions, HostProvider, MAIN_HOST, eachHost, hostOf, openHosts, useDocumentEvent, useHost, useWindowEvent } from './host';
 export { type KeyHandler, type KeyMap, type KeyOptions, type KeyRank, heldKeys, isTyping, matchesKeys, useKeys } from './keys';
 export { ActiveProvider, SeenProvider, ShownProvider, useActive, useSeen, useShown } from './scope';

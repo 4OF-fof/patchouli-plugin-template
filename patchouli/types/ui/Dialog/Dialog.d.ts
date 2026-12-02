@@ -14,7 +14,8 @@ export interface DialogProps {
 export declare function Dialog(props: DialogProps): JSX.Element;
 export interface ConfirmDialogProps {
     open: boolean;
-    onClose: () => void;
+    /** 閉じたとき。確定して閉じたときは onConfirm のあとに 'confirm' で呼ぶ */
+    onClose: (reason: 'confirm' | 'cancel') => void;
     onConfirm: () => void;
     title: string;
     description: string;

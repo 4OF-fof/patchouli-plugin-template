@@ -26,7 +26,8 @@ export interface MenuGroup {
 export type MenuEntry = MenuAction | MenuGroup | 'separator';
 export interface MenuProps {
     open: boolean;
-    onClose: () => void;
+    /** 閉じたとき。項目を選んで閉じたときは、その項目を渡す。項目の onSelect はこのあとに呼ぶ */
+    onClose: (chosen?: MenuAction | MenuGroup) => void;
     label: string;
     items: MenuEntry[];
     anchor?: Element;
