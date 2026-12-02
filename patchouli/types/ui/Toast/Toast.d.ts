@@ -5,7 +5,7 @@ export interface ToastProps {
     /** acted は action を押して消したとき */
     onDismiss: (acted?: boolean) => void;
 }
-/** 通知 1 つ。外のページより前に出す。 */
+/** 通知 1 つ。 */
 export declare function Toast(props: ToastProps): JSX.Element;
 export interface ToastAreaProps {
     toasts: ToastItem[];
