@@ -1,4 +1,4 @@
-import { type Frames, type Motion } from './animate';
+import { type Motion } from './animate';
 import type { Timing } from './tokens';
 /** origin の左上からの位置と大きさ */
 export interface Box {
@@ -15,8 +15,8 @@ export type Keyed<K> = Iterable<readonly [K, Element]>;
  */
 export declare function measure<K>(items: Keyed<K>, origin: Element): Map<K, Box>;
 export interface FlipOptions extends Timing {
-    /** 覚えていない要素（加わった要素）を出す動き。省くと動かさない */
-    appear?: Frames;
+    /** 覚えていない要素（加わった要素）を、縮めた姿からフェードして出す。省くと動かさない */
+    appear?: boolean;
     /** この動きと同じ時刻から動かす */
     clock?: Motion;
 }

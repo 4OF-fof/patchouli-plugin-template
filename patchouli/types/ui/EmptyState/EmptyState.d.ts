@@ -7,5 +7,6 @@ export interface EmptyStateProps {
     /** 作成などの Button を 1 つ。絞り込みの解除は面なしのボタンにする */
     action?: JSX.Element;
     class?: string;
+    ref?: (el: HTMLDivElement) => void;
 }
 export declare function EmptyState(props: EmptyStateProps): JSX.Element;
