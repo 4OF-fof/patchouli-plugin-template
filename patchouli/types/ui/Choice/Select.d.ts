@@ -7,5 +7,7 @@ export interface SelectProps<T extends string> {
     label: string;
     disabled?: boolean;
     class?: string;
+    /** 一覧を開いたときに呼ぶ。選択肢を取り直すときに使う */
+    onOpen?: () => void;
 }
 export declare function Select<T extends string>(props: SelectProps<T>): import("@solidjs/web").JSX.Element;
