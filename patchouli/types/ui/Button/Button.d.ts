@@ -6,5 +6,7 @@ export interface ButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement>
     /** sm は帯の中に置く */
     size?: 'md' | 'sm';
     icon?: IconName;
+    /** 押した処理の最中。幅と色を変えずに押せなくし、--delay-busy を過ぎても続くときだけ文字の所にスピナーを重ねる */
+    busy?: boolean;
 }
 export declare function Button(props: ButtonProps): JSX.Element;
