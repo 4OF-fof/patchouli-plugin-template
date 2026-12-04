@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
-import { type IconName } from '../Icon/Icon';
+import { type IconRef } from '../Icon/Icon';
 export interface IconButtonProps extends Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
-    icon: IconName;
+    icon: IconRef;
     /** aria-label とツールチップに出す名前 */
     label: string;
     /** ツールチップで名前に添えるショートカット。「Ctrl \」のように書く */
