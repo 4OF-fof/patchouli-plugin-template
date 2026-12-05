@@ -2,6 +2,6 @@
   "id": "template",
   "name": "テンプレート",
   "version": "0.0.1-alpha-wit",
-  "description": "何もしないプラグイン。GitHub のリリースからインストールする流れを確かめるためのもの",
+  "description": "何もしないテンプレートプラグインです。GitHub リリースからのインストール動作を確認するために使用します。",
   "types": {}
 }
