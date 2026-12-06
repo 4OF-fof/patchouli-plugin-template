@@ -25,3 +25,18 @@ export interface ConfirmDialogProps {
     children?: JSX.Element;
 }
 export declare function ConfirmDialog(props: ConfirmDialogProps): JSX.Element;
+export interface NameDialogProps {
+    open: boolean;
+    onClose: () => void;
+    /** 決めたとき。前後の空白を除いた名前を渡し、そのあとで onClose を呼ぶ */
+    onConfirm: (name: string) => void;
+    /** 開いたときの名前。名前の変更では今の名前 */
+    name: string;
+    /** 作るときの見出し（「フォルダを作成」など）。あれば最初の名前のままでも決められる。省くと名前の変更になる */
+    create?: string;
+    placeholder?: string;
+    /** 前後の空白を除いた名前を確かめる。文を返すと欄に出し、決められなくする */
+    check?: (name: string) => string | undefined;
+}
+/** 名前を入れて作る・変えるダイアログ。空の名前と、変更では今と同じ名前には決められない */
+export declare function NameDialog(props: NameDialogProps): JSX.Element;
