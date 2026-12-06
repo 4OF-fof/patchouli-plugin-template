@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc && node patchouli/cli.ts build",
-    "zip": "tsc && node patchouli/cli.ts zip"
+    "build": "tsc && patchouli-plugin build",
+    "zip": "tsc && patchouli-plugin zip"
   },
   "devDependencies": {
+    "@patchouli/plugin": "link:./patchouli",
     "@solidjs/compiler": "2.0.2",
     "@solidjs/web": "^2.0.3",
     "esbuild": "^0.28.2",

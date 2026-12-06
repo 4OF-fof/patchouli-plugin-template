@@ -6,7 +6,7 @@ Patchouli のプラグインを作るためのテンプレート。このリポ�
 | ------------------------------- | ----------------------------------------------------------------- |
 | `plugin.json`                   | ID・名前・バージョン・`types` など（`manifest.md`）               |
 | `script.ts`                     | スクリプト。画面への描画（`script.md`）                           |
-| `patchouli/`                    | SDK（型・ビルドの CLI・WIT・部品と動きの型の宣言）。書き換えない  |
+| `patchouli/`                    | SDK（`@patchouli/plugin`）。`package.json` から `link:./patchouli` で依存し、`tsconfig.json` は SDK の `tsconfig.base.json` を `extends` で受け取る。書き換えない |
 | `.github/workflows/release.yml` | 既定のブランチに新しいバージョンが入ると、リリースを作って ZIP を付ける |
 
 ## 作り方
@@ -49,7 +49,7 @@ Patchouli のプラグインを作るためのテンプレート。このリポ�
 
 ## このリポジトリのリリース
 
-このリポジトリのバージョンは Patchouli 本体のバージョンと同じにする。本体のリポジトリで `node scripts/plugin-template.ts` を実行すると、SDK を `patchouli/` にコピーし、`plugin.json` の `version` を本体のバージョンに書き換える。それを既定のブランチに push する。
+このリポジトリのバージョンは Patchouli 本体のバージョンと同じにする。本体のリポジトリで `node scripts/plugin-sdk.ts` を実行すると、SDK を `patchouli/` にコピーし、`plugin.json` の `version` を本体のバージョンに書き換える。それを既定のブランチに push する。
 
 - `v<version>` のタグがまだなければ、ワークフローがビルドし、そのタグでリリースを作って ZIP を付ける。あれば何もしない
 - バージョンに `-` を含むもの（`0.0.1-alpha-wit` など）はプレリリースとして出す
