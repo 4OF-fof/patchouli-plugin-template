@@ -23,7 +23,15 @@ export interface MenuGroup {
     onSelect?: () => void;
     checked?: boolean;
 }
-export type MenuEntry = MenuAction | MenuGroup | 'separator';
+/** サブメニューの代わりに、検索欄のある一覧などを項目の横に開く */
+export interface MenuPanel {
+    label: string;
+    icon?: IconRef;
+    disabled?: boolean;
+    /** 開くたびに作り直す中身。選び終えたら done でメニューごと閉じる */
+    panel: (done: () => void) => JSX.Element;
+}
+export type MenuEntry = MenuAction | MenuGroup | MenuPanel | 'separator';
 export interface MenuProps {
     open: boolean;
     /** 閉じたとき。項目を選んで閉じたときは、その項目を渡す。項目の onSelect はこのあとに呼ぶ */
