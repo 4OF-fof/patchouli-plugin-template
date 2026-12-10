@@ -5,7 +5,7 @@ export interface ToastProps {
     /** acted は action を押して消したとき */
     onDismiss: (acted?: boolean) => void;
 }
-/** 通知 1 つ。 */
+/** 通知 1 つ。本文が長いときは切り詰め、「全文を表示」で通知の中に広げる。 */
 export declare function Toast(props: ToastProps): JSX.Element;
 export interface ToastAreaProps {
     toasts: ToastItem[];
