@@ -1,7 +1,7 @@
 {
   "id": "template",
   "name": "テンプレート",
-  "version": "0.0.1-alpha-wit",
+  "version": "0.2.0",
   "description": "何もしないテンプレートプラグインです。GitHub リリースからのインストール動作を確認するために使用します。",
   "types": {}
 }
