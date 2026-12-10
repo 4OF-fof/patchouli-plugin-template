@@ -44,4 +44,4 @@ jobs:
         run: |
           pre=""
           case "$TAG" in *-*) pre="--prerelease" ;; esac
-          gh release create "$TAG" ./*.zip --target "$GITHUB_SHA" --title "$TAG" --generate-notes $pre
+          gh release create "$TAG" ./*.zip --target "$GITHUB_SHA" --title "$TAG" --notes "" $pre
